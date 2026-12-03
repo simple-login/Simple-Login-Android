@@ -30,6 +30,7 @@ rootProject.name = "SimpleLogin"
 include(":app")
 include(":core:common")
 include(":core:database")
+include(":core:data")
 include(":core:datastore")
 include(":core:designsystem")
 include(":core:network")
