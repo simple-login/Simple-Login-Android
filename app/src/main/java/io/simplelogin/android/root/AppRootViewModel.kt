@@ -11,6 +11,7 @@ import io.simplelogin.android.R
 import io.simplelogin.core.common.di.AppVersion
 import io.simplelogin.core.common.usecase.ObserveSessionSettingsUseCase
 import io.simplelogin.core.common.usecase.ShowSnackbarFailureUseCase
+import io.simplelogin.core.data.AliasRepository
 import io.simplelogin.core.model.api.Alias
 import io.simplelogin.core.model.api.ApiKey
 import io.simplelogin.core.model.api.CustomDomain
@@ -33,6 +34,7 @@ class AppRootViewModel @Inject constructor(
     @AppVersion val appVersion: String,
     @ApplicationContext private val context: Context,
     private val observeSessionSettings: ObserveSessionSettingsUseCase,
+    private val aliasRepository: AliasRepository,
     private val logOutUseCase: LogOutUseCase,
     private val showSnackbarFailure: ShowSnackbarFailureUseCase,
 ) : ViewModel() {
@@ -91,6 +93,7 @@ class AppRootViewModel @Inject constructor(
     fun logOut() {
         _showLogOutDialog.value = false
         viewModelScope.launch {
+            aliasRepository.clear()
             logOutUseCase()
         }
     }
@@ -142,6 +145,12 @@ class AppRootViewModel @Inject constructor(
     fun handleCreatedAlias(alias: Alias) {
         _createdAlias.trySend(alias)
         goBack()
+    }
+
+    fun updateAlias(alias: Alias) {
+        viewModelScope.launch {
+            aliasRepository.updateCachedAlias(alias)
+        }
     }
 
     fun removeAliasDetails() {

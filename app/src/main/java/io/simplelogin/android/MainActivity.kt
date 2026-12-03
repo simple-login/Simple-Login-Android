@@ -77,6 +77,7 @@ import io.simplelogin.core.common.di.LoadingState
 import io.simplelogin.core.common.di.LoadingStateFlow
 import io.simplelogin.core.common.usecase.ObserveDeviceSettingsUseCase
 import io.simplelogin.core.common.usecase.ObserveSessionSettingsUseCase
+import io.simplelogin.core.data.AliasRepository
 import io.simplelogin.core.designsystem.clickableRippleDisabled
 import io.simplelogin.core.designsystem.snackbar.SnackbarManager
 import io.simplelogin.core.designsystem.snackbar.colors
@@ -249,6 +250,7 @@ class MainViewModel @Inject constructor(
     @LoadingState private val loadingState: LoadingStateFlow,
     private val baseUrlProvider: BaseUrlProvider,
     private val observeSessionSettings: ObserveSessionSettingsUseCase,
+    private val aliasRepository: AliasRepository,
     val snackbarManager: SnackbarManager,
     observeDeviceSettings: ObserveDeviceSettingsUseCase
 ) : ViewModel() {
@@ -270,9 +272,14 @@ class MainViewModel @Inject constructor(
 
     fun observe() {
         viewModelScope.launch {
+            var previousBaseUrl: String? = null
             observeSessionSettings()
                 .collect {
+                    if (previousBaseUrl != null && previousBaseUrl != it.baseUrl) {
+                        aliasRepository.clear()
+                    }
                     baseUrlProvider.updateBaseUrl(it.baseUrl)
+                    previousBaseUrl = it.baseUrl
                 }
         }
     }

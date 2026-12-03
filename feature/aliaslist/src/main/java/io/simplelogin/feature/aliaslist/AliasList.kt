@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -20,12 +19,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import io.simplelogin.core.data.PagingApiException
 import io.simplelogin.core.designsystem.RetryButton
 import io.simplelogin.core.designsystem.theme.SlColor
 import io.simplelogin.core.designsystem.theme.Spacing
@@ -37,7 +37,7 @@ import io.simplelogin.core.model.preferences.AliasDisplayInfo
 import io.simplelogin.core.model.preferences.AliasOptionsDisplay
 import io.simplelogin.core.model.preferences.SwipeAction
 import io.simplelogin.core.model.ui.AliasAction
-import kotlinx.coroutines.flow.distinctUntilChanged
+import java.io.IOException
 
 @Suppress("CyclomaticComplexMethod", "ComplexCondition")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,11 +45,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 fun AliasList(
     modifier: Modifier = Modifier,
     stats: Stats?,
-    aliases: List<Alias>,
+    aliases: LazyPagingItems<Alias>,
     noAliasesMessage: String?,
-    fetchError: ApiError?,
-    isFetching: Boolean,
-    isRefreshing: Boolean,
     optionsDisplay: AliasOptionsDisplay,
     displayInfos: List<AliasDisplayInfo>,
     aliasCellSelection: AliasCellSelection,
@@ -57,28 +54,22 @@ fun AliasList(
     swipeFromEndToStartAction: SwipeAction,
     onRetry: () -> Unit,
     onAction: (AliasAction) -> Unit,
-    onFetchMore: () -> Unit,
     onRefresh: () -> Unit
 ) {
     val listState = rememberLazyListState()
-
-    LaunchedEffect(listState) {
-        snapshotFlow {
-            val layoutInfo = listState.layoutInfo
-            val lastVisibleItemIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            lastVisibleItemIndex to layoutInfo.totalItemsCount
-        }
-            .distinctUntilChanged()
-            .collect { (lastVisible, total) ->
-                if (total > 0 && lastVisible >= total - 1 && !isFetching && fetchError == null) {
-                    onFetchMore()
-                }
-            }
+    val refreshState = aliases.loadState.refresh
+    val appendState = aliases.loadState.append
+    val currentError = when {
+        refreshState is LoadState.Error -> refreshState.error.toApiError()
+        appendState is LoadState.Error -> appendState.error.toApiError()
+        else -> null
     }
+    val refreshing = refreshState is LoadState.Loading
+    val fetching = appendState is LoadState.Loading
 
     PullToRefreshBox(
         modifier = modifier,
-        isRefreshing = isRefreshing,
+        isRefreshing = refreshing,
         onRefresh = onRefresh
     ) {
         LazyColumn(
@@ -101,21 +92,24 @@ fun AliasList(
 
             noAliasesMessage?.let {
                 item {
-                    if (aliases.isEmpty() && !isRefreshing && !isFetching && fetchError == null) {
+                    if (aliases.itemCount == 0 && !refreshing && currentError == null) {
                         Text(text = it)
                     }
                 }
             }
 
-            itemsIndexed(aliases) { index, alias ->
+            items(count = aliases.itemCount, key = { index ->
+                aliases.peek(index)?.id?.value ?: index
+            }) { index ->
+                val alias = aliases[index] ?: return@items
                 AliasRow(
                     modifier = Modifier
                         .clip(
                             RoundedCornerShape(
                                 topStart = if (index == 0) Spacing.regular else 0.dp,
                                 topEnd = if (index == 0) Spacing.regular else 0.dp,
-                                bottomStart = if (index == aliases.lastIndex) Spacing.regular else 0.dp,
-                                bottomEnd = if (index == aliases.lastIndex) Spacing.regular else 0.dp,
+                                bottomStart = if (index == aliases.itemCount - 1) Spacing.regular else 0.dp,
+                                bottomEnd = if (index == aliases.itemCount - 1) Spacing.regular else 0.dp,
                             )
                         )
                         .background(SlColor.ContentContainerBackgroundColor),
@@ -128,13 +122,13 @@ fun AliasList(
                     onAction = onAction
                 )
 
-                if (index < aliases.lastIndex) {
+                if (index < aliases.itemCount - 1) {
                     HorizontalDivider()
                 }
             }
             item {
                 AnimatedVisibility(
-                    visible = isFetching && !isRefreshing,
+                    visible = fetching,
                     enter = EnterTransition.None,
                     exit = fadeOut()
                 ) {
@@ -148,11 +142,18 @@ fun AliasList(
                 }
             }
 
-            if (fetchError != null) {
+            if (currentError != null) {
                 item {
-                    RetryButton(error = fetchError, onRetry = onRetry)
+                    RetryButton(error = currentError, onRetry = onRetry)
                 }
             }
         }
     }
+}
+
+private fun Throwable.toApiError(): ApiError = when (this) {
+    is PagingApiException -> apiError
+    is IOException -> ApiError.NoConnection
+    is Exception -> ApiError.UnknownError(this)
+    else -> ApiError.UnknownError(IllegalStateException(this))
 }

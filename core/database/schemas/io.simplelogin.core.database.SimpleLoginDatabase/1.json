@@ -1,0 +1,474 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "0bc27758ef4e50198441c71707f8a974",
+    "entities": [
+      {
+        "tableName": "aliases",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `email` TEXT NOT NULL, `name` TEXT, `enabled` INTEGER NOT NULL, `creationTimestamp` REAL NOT NULL, `blockCount` INTEGER NOT NULL, `forwardCount` INTEGER NOT NULL, `replyCount` INTEGER NOT NULL, `note` TEXT, `pgpSupported` INTEGER NOT NULL, `pgpDisabled` INTEGER NOT NULL, `latestAction` TEXT, `latestContactEmail` TEXT, `latestContactName` TEXT, `latestContactReverseAlias` TEXT, `latestActivityTimestamp` REAL, `pinned` INTEGER NOT NULL, `sort_timestamp` REAL NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "email",
+            "columnName": "email",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "creationTimestamp",
+            "columnName": "creationTimestamp",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blockCount",
+            "columnName": "blockCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "forwardCount",
+            "columnName": "forwardCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "replyCount",
+            "columnName": "replyCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pgpSupported",
+            "columnName": "pgpSupported",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pgpDisabled",
+            "columnName": "pgpDisabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latestAction",
+            "columnName": "latestAction",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "latestContactEmail",
+            "columnName": "latestContactEmail",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "latestContactName",
+            "columnName": "latestContactName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "latestContactReverseAlias",
+            "columnName": "latestContactReverseAlias",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "latestActivityTimestamp",
+            "columnName": "latestActivityTimestamp",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "pinned",
+            "columnName": "pinned",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sort_timestamp",
+            "columnName": "sort_timestamp",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_aliases_pinned_sort_timestamp_id",
+            "unique": false,
+            "columnNames": [
+              "pinned",
+              "sort_timestamp",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_aliases_pinned_sort_timestamp_id` ON `${TABLE_NAME}` (`pinned`, `sort_timestamp`, `id`)"
+          }
+        ]
+      },
+      {
+        "tableName": "aliases_fts",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`email` TEXT NOT NULL, `name` TEXT, `note` TEXT, content=`aliases`)",
+        "fields": [
+          {
+            "fieldPath": "email",
+            "columnName": "email",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": []
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "simple",
+          "tokenizerArgs": [],
+          "contentTable": "aliases",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_aliases_fts_BEFORE_UPDATE BEFORE UPDATE ON `aliases` BEGIN DELETE FROM `aliases_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_aliases_fts_BEFORE_DELETE BEFORE DELETE ON `aliases` BEGIN DELETE FROM `aliases_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_aliases_fts_AFTER_UPDATE AFTER UPDATE ON `aliases` BEGIN INSERT INTO `aliases_fts`(`docid`, `email`, `name`, `note`) VALUES (NEW.`rowid`, NEW.`email`, NEW.`name`, NEW.`note`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_aliases_fts_AFTER_INSERT AFTER INSERT ON `aliases` BEGIN INSERT INTO `aliases_fts`(`docid`, `email`, `name`, `note`) VALUES (NEW.`rowid`, NEW.`email`, NEW.`name`, NEW.`note`); END"
+        ]
+      },
+      {
+        "tableName": "mailboxes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `email` TEXT NOT NULL, `isDefault` INTEGER, `creationTimestamp` REAL, `aliasCount` INTEGER, `verified` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "email",
+            "columnName": "email",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDefault",
+            "columnName": "isDefault",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "creationTimestamp",
+            "columnName": "creationTimestamp",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "aliasCount",
+            "columnName": "aliasCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "verified",
+            "columnName": "verified",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "alias_mailbox",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`alias_id` INTEGER NOT NULL, `mailbox_id` INTEGER NOT NULL, PRIMARY KEY(`alias_id`, `mailbox_id`), FOREIGN KEY(`alias_id`) REFERENCES `aliases`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`mailbox_id`) REFERENCES `mailboxes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "alias_id",
+            "columnName": "alias_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mailbox_id",
+            "columnName": "mailbox_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "alias_id",
+            "mailbox_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_alias_mailbox_mailbox_id",
+            "unique": false,
+            "columnNames": [
+              "mailbox_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alias_mailbox_mailbox_id` ON `${TABLE_NAME}` (`mailbox_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "aliases",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "alias_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "mailboxes",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "mailbox_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "alias_filter_membership",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`alias_id` INTEGER NOT NULL, `filter_mode` TEXT NOT NULL, PRIMARY KEY(`alias_id`, `filter_mode`), FOREIGN KEY(`alias_id`) REFERENCES `aliases`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "alias_id",
+            "columnName": "alias_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "filter_mode",
+            "columnName": "filter_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "alias_id",
+            "filter_mode"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_alias_filter_membership_filter_mode",
+            "unique": false,
+            "columnNames": [
+              "filter_mode"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alias_filter_membership_filter_mode` ON `${TABLE_NAME}` (`filter_mode`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "aliases",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "alias_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "alias_filter_seen",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`alias_id` INTEGER NOT NULL, `filter_mode` TEXT NOT NULL, `generation` INTEGER NOT NULL, PRIMARY KEY(`alias_id`, `filter_mode`), FOREIGN KEY(`alias_id`) REFERENCES `aliases`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "alias_id",
+            "columnName": "alias_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "filter_mode",
+            "columnName": "filter_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "generation",
+            "columnName": "generation",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "alias_id",
+            "filter_mode"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_alias_filter_seen_filter_mode_generation",
+            "unique": false,
+            "columnNames": [
+              "filter_mode",
+              "generation"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alias_filter_seen_filter_mode_generation` ON `${TABLE_NAME}` (`filter_mode`, `generation`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "aliases",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "alias_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "stats",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `aliasCount` INTEGER NOT NULL, `blockCount` INTEGER NOT NULL, `forwardCount` INTEGER NOT NULL, `replyCount` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aliasCount",
+            "columnName": "aliasCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blockCount",
+            "columnName": "blockCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "forwardCount",
+            "columnName": "forwardCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "replyCount",
+            "columnName": "replyCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "sync_meta",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`filter_mode` TEXT NOT NULL, `next_page` INTEGER, `generation` INTEGER NOT NULL, `last_refreshed_at` INTEGER NOT NULL, PRIMARY KEY(`filter_mode`))",
+        "fields": [
+          {
+            "fieldPath": "filter_mode",
+            "columnName": "filter_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "next_page",
+            "columnName": "next_page",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "generation",
+            "columnName": "generation",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "last_refreshed_at",
+            "columnName": "last_refreshed_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "filter_mode"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0bc27758ef4e50198441c71707f8a974')"
+    ]
+  }
+}

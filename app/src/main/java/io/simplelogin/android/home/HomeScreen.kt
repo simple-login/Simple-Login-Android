@@ -31,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -41,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.paging.compose.collectAsLazyPagingItems
 import io.simplelogin.android.R
 import io.simplelogin.android.home.topbar.NormalTopAppBar
 import io.simplelogin.android.home.topbar.SearchTopAppBar
@@ -54,9 +54,7 @@ import io.simplelogin.core.model.ui.AliasAction
 import io.simplelogin.core.ui.EditTextDialog
 import io.simplelogin.feature.aliasdetail.FullScreenDialog
 import io.simplelogin.feature.aliaslist.AliasList
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.emptyFlow
 
 @Composable
@@ -125,7 +123,7 @@ fun HomeScreen(
 }
 
 @Suppress("CyclomaticComplexMethod")
-@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeScreenScaffold(
     viewModel: HomeViewModel,
@@ -144,15 +142,8 @@ private fun HomeScreenScaffold(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val state by stateFlow.collectAsState()
-    val searchState by searchStateFlow.collectAsState()
-
-    LaunchedEffect(Unit) {
-        snapshotFlow { searchQuery }
-            .debounce(300)
-            .collect {
-                refresh(isSearching = true)
-            }
-    }
+    val aliases = aliasPagingFlow.collectAsLazyPagingItems()
+    val searchAliases = searchPagingFlow.collectAsLazyPagingItems()
 
     Scaffold(
         modifier = Modifier
@@ -209,7 +200,7 @@ private fun HomeScreenScaffold(
                     .fillMaxSize()
                     .padding(innerPadding),
                 stats = null,
-                aliases = searchState.aliases,
+                aliases = searchAliases,
                 noAliasesMessage = if (searchQuery.isEmpty()) {
                     null
                 } else {
@@ -218,9 +209,6 @@ private fun HomeScreenScaffold(
                         searchQuery
                     )
                 },
-                fetchError = searchState.fetchError,
-                isFetching = searchState.isFetching,
-                isRefreshing = searchState.isRefreshing,
                 optionsDisplay = state.deviceSettings.aliasOptionsDisplay,
                 displayInfos = state.deviceSettings.aliasDisplayInfos,
                 aliasCellSelection = state.deviceSettings.aliasCellSelection,
@@ -247,9 +235,8 @@ private fun HomeScreenScaffold(
                         is AliasAction.Delete -> delete(alias = it.alias, isSearching = true)
                     }
                 },
-                onRetry = { fetchMoreAliases(isSearching = true) },
-                onFetchMore = { fetchMoreAliases(isSearching = true) },
-                onRefresh = { refresh(isSearching = true) }
+                onRetry = { searchAliases.retry() },
+                onRefresh = { searchAliases.refresh() }
             )
         } else {
             AliasList(
@@ -257,11 +244,8 @@ private fun HomeScreenScaffold(
                     .fillMaxSize()
                     .padding(innerPadding),
                 stats = state.displayedStats,
-                aliases = state.aliases,
+                aliases = aliases,
                 noAliasesMessage = state.aliasFilterMode.noAliasesMessage(context),
-                fetchError = state.fetchError,
-                isFetching = state.isFetching,
-                isRefreshing = state.isRefreshing,
                 optionsDisplay = state.deviceSettings.aliasOptionsDisplay,
                 displayInfos = state.deviceSettings.aliasDisplayInfos,
                 aliasCellSelection = state.deviceSettings.aliasCellSelection,
@@ -288,9 +272,8 @@ private fun HomeScreenScaffold(
                         is AliasAction.Delete -> delete(alias = it.alias, isSearching = false)
                     }
                 },
-                onRetry = { fetchMoreAliases(isSearching = false) },
-                onFetchMore = { fetchMoreAliases(isSearching = false) },
-                onRefresh = { refresh(isSearching = false) }
+                onRetry = { aliases.retry() },
+                onRefresh = { aliases.refresh() }
             )
 
             if (fabExpanded) {

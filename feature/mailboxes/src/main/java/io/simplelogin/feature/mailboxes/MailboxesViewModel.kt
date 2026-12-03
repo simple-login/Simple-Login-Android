@@ -6,10 +6,9 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.simplelogin.core.data.MailboxRepository
 import io.simplelogin.core.model.api.ApiKey
 import io.simplelogin.core.model.api.Mailbox
-import io.simplelogin.core.model.api.UpdateMailboxOption
-import io.simplelogin.core.network.datasource.MailboxesRemoteDatasource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +18,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel(assistedFactory = MailboxesViewModel.Factory::class)
 internal class MailboxesViewModel @AssistedInject constructor(
     @Assisted private val apiKeyValue: String,
-    private val datasource: MailboxesRemoteDatasource
+    private val mailboxRepository: MailboxRepository
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -30,16 +29,27 @@ internal class MailboxesViewModel @AssistedInject constructor(
     val stateFlow: StateFlow<MailboxesState> = _stateFlow
 
     init {
+        viewModelScope.launch {
+            mailboxRepository.observeMailboxes().collect { cachedMailboxes ->
+                _stateFlow.update { state ->
+                    if (state.mailboxes == null || cachedMailboxes.isNotEmpty()) {
+                        state.copy(mailboxes = cachedMailboxes)
+                    } else {
+                        state
+                    }
+                }
+            }
+        }
         fetchMailboxes()
     }
 
     fun fetchMailboxes() {
         _stateFlow.update { it.copy(isFetching = true) }
         withApiKey { apiKey ->
-            datasource.getMailboxes(apiKey)
-                .fold(onSuccess = { result ->
+            mailboxRepository.refresh(apiKey)
+                .fold(onSuccess = { mailboxes ->
                     _stateFlow.update {
-                        val sortedMailboxes = result.value.sortedWith(
+                        val sortedMailboxes = mailboxes.sortedWith(
                             compareByDescending { it.creationTimestamp }
                         )
                         it.copy(
@@ -58,7 +68,7 @@ internal class MailboxesViewModel @AssistedInject constructor(
     fun add(email: String) {
         _stateFlow.update { it.copy(isUpdating = true) }
         withApiKey { apiKey ->
-            datasource.createMailbox(apiKey = apiKey, email = email)
+            mailboxRepository.create(apiKey = apiKey, email = email)
                 .fold(onSuccess = { result ->
                     _stateFlow.update {
                         val updatedMailboxes = listOf(result) + (it.mailboxes ?: emptyList())
@@ -79,11 +89,7 @@ internal class MailboxesViewModel @AssistedInject constructor(
     fun setAsDefault(newDefaultMailbox: Mailbox) {
         _stateFlow.update { it.copy(isUpdating = true) }
         withApiKey { apiKey ->
-            datasource.updateMailbox(
-                apiKey = apiKey,
-                mailbox = newDefaultMailbox,
-                options = UpdateMailboxOption.Default(true)
-            ).fold(onSuccess = {
+            mailboxRepository.setDefault(apiKey, newDefaultMailbox).fold(onSuccess = {
                 val updatedMailboxes = _stateFlow.value.mailboxes?.map { mailbox ->
                     when {
                         mailbox.id == newDefaultMailbox.id -> mailbox.copy(default = true)
@@ -109,7 +115,7 @@ internal class MailboxesViewModel @AssistedInject constructor(
     fun deleteMailbox(mailbox: Mailbox, option: MailboxDeleteOption) {
         _stateFlow.update { it.copy(isUpdating = true) }
         withApiKey { apiKey ->
-            datasource.deleteMailbox(
+            mailboxRepository.delete(
                 apiKey = apiKey,
                 mailbox = mailbox,
                 transferredMailbox = option.mailbox

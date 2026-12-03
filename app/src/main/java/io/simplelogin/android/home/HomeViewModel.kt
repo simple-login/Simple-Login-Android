@@ -3,6 +3,8 @@ package io.simplelogin.android.home
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -16,16 +18,26 @@ import io.simplelogin.core.common.usecase.ObserveDeviceSettingsUseCase
 import io.simplelogin.core.common.usecase.ObserveSessionSettingsUseCase
 import io.simplelogin.core.common.usecase.ShowSnackbarFailureUseCase
 import io.simplelogin.core.common.usecase.ShowSnackbarInformationUseCase
+import io.simplelogin.core.data.AliasRepository
+import io.simplelogin.core.data.StatsRepository
+import io.simplelogin.core.data.SyncCoordinator
 import io.simplelogin.core.designsystem.description
+import io.simplelogin.core.model.Result
 import io.simplelogin.core.model.api.Alias
 import io.simplelogin.core.model.api.ApiError
+import io.simplelogin.core.model.api.ApiKey
 import io.simplelogin.core.model.api.RandomMode
 import io.simplelogin.core.model.ui.AliasFilterMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel(assistedFactory = HomeViewModel.Factory::class)
@@ -33,8 +45,9 @@ class HomeViewModel @AssistedInject constructor(
     @ApplicationContext private val context: Context,
     @LoadingState private val loadingState: LoadingStateFlow,
     @Assisted val apiKeyValue: String,
-    aliasListManagerFactory: AliasListManagerFactory,
-    aliasSearchManagerFactory: AliasSearchManagerFactory,
+    private val aliasRepository: AliasRepository,
+    private val statsRepository: StatsRepository,
+    private val syncCoordinator: SyncCoordinator,
     private val copyToClipboard: CopyToClipboardUseCase,
     private val showSnackbarInformation: ShowSnackbarInformationUseCase,
     private val showSnackbarFailure: ShowSnackbarFailureUseCase,
@@ -46,21 +59,32 @@ class HomeViewModel @AssistedInject constructor(
         fun create(apiKeyValue: String): HomeViewModel
     }
 
-    private val aliasListManager = aliasListManagerFactory.create(apiKeyValue)
-    private val aliasSearchManager = aliasSearchManagerFactory.create(apiKeyValue)
-    val searchStateFlow = aliasSearchManager.state
-
+    private val apiKey = ApiKey(apiKeyValue)
     private val aliasFilterModeFlow = MutableStateFlow(AliasFilterMode.ALL)
+    private val searchQueryFlow = MutableStateFlow("")
+    private val refreshGeneration = MutableStateFlow(0)
+
+    val aliasPagingFlow = combine(aliasFilterModeFlow, refreshGeneration) { filter, _ -> filter }
+        .flatMapLatest { filter -> aliasRepository.aliases(apiKeyValue, filter) }
+        .cachedIn(viewModelScope)
+
+    val searchPagingFlow = combine(
+        searchQueryFlow.debounce(300).distinctUntilChanged(),
+        refreshGeneration
+    ) { query, _ -> query }
+        .flatMapLatest { query ->
+            if (query.isBlank()) {
+                flowOf(PagingData.empty())
+            } else {
+                aliasRepository.search(apiKeyValue, query)
+            }
+        }
+        .cachedIn(viewModelScope)
 
     init {
         viewModelScope.launch {
-            aliasFilterModeFlow.collect { filterMode ->
-                aliasListManager.refresh(filterMode = filterMode)
-                    .onFailure(::handle)
-            }
-
-            aliasListManager.state.collect {
-                loadingState.value = it.isModifying
+            syncCoordinator.refreshTriggers().collect {
+                refreshGeneration.update { it + 1 }
             }
         }
     }
@@ -69,17 +93,13 @@ class HomeViewModel @AssistedInject constructor(
         observeSessionSettings(),
         observeDeviceSettings(),
         aliasFilterModeFlow,
-        aliasListManager.state,
-    ) { session, deviceSettings, aliasFilterMode, aliasesListState ->
+        statsRepository.observe()
+    ) { session, deviceSettings, aliasFilterMode, stats ->
         HomeScreenState(
             userInfo = session.userInfo,
             deviceSettings = deviceSettings,
             aliasFilterMode = aliasFilterMode,
-            stats = aliasesListState.stats,
-            aliases = aliasesListState.aliases,
-            fetchError = aliasesListState.fetchError,
-            isFetching = aliasesListState.isFetching,
-            isRefreshing = aliasesListState.isRefreshing
+            stats = stats
         )
     }.stateIn(
         scope = viewModelScope,
@@ -93,140 +113,91 @@ class HomeViewModel @AssistedInject constructor(
                 label = context.getString(R.string.alias_address_label),
                 content = email
             )
-            val message = context.getString(R.string.alias_address_copied, email)
-            showSnackbarInformation(message)
+            showSnackbarInformation(context.getString(R.string.alias_address_copied, email))
         }
     }
 
     fun updateAliasFilterMode(newMode: AliasFilterMode) {
-        viewModelScope.launch {
-            if (aliasFilterModeFlow.value != newMode) {
-                aliasFilterModeFlow.value = newMode
-            }
-        }
+        aliasFilterModeFlow.value = newMode
     }
 
     fun updateSearchQuery(query: String) {
-        aliasSearchManager.updateQuery(query = query)
+        searchQueryFlow.value = query
     }
 
-    fun fetchMoreAliases(isSearching: Boolean) {
-        viewModelScope.launch {
-            if (isSearching) {
-                aliasSearchManager.fetchMore()
-                    .onFailure(::handle)
-            } else {
-                aliasListManager.fetchMore()
-                    .onFailure(::handle)
-            }
-        }
-    }
-
+    @Suppress("UNUSED_PARAMETER")
     fun refresh(isSearching: Boolean) {
-        viewModelScope.launch {
-            if (isSearching) {
-                aliasSearchManager.refresh()
-                    .onFailure(::handle)
-            } else {
-                aliasListManager.refresh()
-                    .onFailure(::handle)
-            }
-        }
+        refreshGeneration.update { it + 1 }
     }
 
-    fun toggle(alias: Alias, isSearching: Boolean) {
-        viewModelScope.launch {
-            if (isSearching) {
-                aliasSearchManager.toggle(aliasId = alias.id)
-                    .fold(onSuccess = { enabled ->
-                        val message = if (enabled.value) {
-                            context.getString(R.string.alias_is_enabled, alias.email)
-                        } else {
-                            context.getString(R.string.alias_is_disabled, alias.email)
-                        }
-                        showSnackbarInformation(message)
-                    }, onFailure = ::handle)
+    @Suppress("UNUSED_PARAMETER")
+    fun toggle(alias: Alias, isSearching: Boolean) = mutate(
+        action = { aliasRepository.toggle(apiKey, alias.id) },
+        onSuccess = {
+            val enabled = !alias.enabled
+            val message = if (enabled) {
+                context.getString(R.string.alias_is_enabled, alias.email)
             } else {
-                aliasListManager.toggle(aliasId = alias.id)
-                    .fold(onSuccess = { enabled ->
-                        val message = if (enabled.value) {
-                            context.getString(R.string.alias_is_enabled, alias.email)
-                        } else {
-                            context.getString(R.string.alias_is_disabled, alias.email)
-                        }
-                        showSnackbarInformation(message)
-                    }, onFailure = ::handle)
+                context.getString(R.string.alias_is_disabled, alias.email)
             }
+            showSnackbarInformation(message)
         }
-    }
+    )
 
-    fun pin(alias: Alias, isSearching: Boolean) {
-        viewModelScope.launch {
-            if (isSearching) {
-                aliasSearchManager.pin(aliasId = alias.id)
-                    .fold(onSuccess = {
-                        val message = context.getString(R.string.alias_is_pinned, alias.email)
-                        showSnackbarInformation(message)
-                    }, onFailure = ::handle)
-            } else {
-                aliasListManager.pin(aliasId = alias.id)
-                    .fold(onSuccess = {
-                        val message = context.getString(R.string.alias_is_pinned, alias.email)
-                        showSnackbarInformation(message)
-                    }, onFailure = ::handle)
-            }
+    @Suppress("UNUSED_PARAMETER")
+    fun pin(alias: Alias, isSearching: Boolean) = mutate(
+        action = { aliasRepository.pin(apiKey, alias.id) },
+        onSuccess = {
+            showSnackbarInformation(context.getString(R.string.alias_is_pinned, alias.email))
         }
-    }
+    )
 
-    fun unpin(alias: Alias, isSearching: Boolean) {
-        viewModelScope.launch {
-            if (isSearching) {
-                aliasSearchManager.unpin(aliasId = alias.id)
-                    .fold(onSuccess = {
-                        val message = context.getString(R.string.alias_is_unpinned, alias.email)
-                        showSnackbarInformation(message)
-                    }, onFailure = ::handle)
-            } else {
-                aliasListManager.unpin(aliasId = alias.id)
-                    .fold(onSuccess = {
-                        val message = context.getString(R.string.alias_is_unpinned, alias.email)
-                        showSnackbarInformation(message)
-                    }, onFailure = ::handle)
-            }
+    @Suppress("UNUSED_PARAMETER")
+    fun unpin(alias: Alias, isSearching: Boolean) = mutate(
+        action = { aliasRepository.unpin(apiKey, alias.id) },
+        onSuccess = {
+            showSnackbarInformation(context.getString(R.string.alias_is_unpinned, alias.email))
         }
-    }
+    )
 
-    fun delete(alias: Alias, isSearching: Boolean) {
-        viewModelScope.launch {
-            if (isSearching) {
-                aliasSearchManager.delete(aliasId = alias.id)
-                    .fold(onSuccess = {
-                        val message = context.getString(R.string.alias_is_deleted, alias.email)
-                        showSnackbarInformation(message)
-                    }, onFailure = ::handle)
-            } else {
-                aliasListManager.delete(aliasId = alias.id)
-                    .fold(onSuccess = {
-                        val message = context.getString(R.string.alias_is_deleted, alias.email)
-                        showSnackbarInformation(message)
-                    }, onFailure = ::handle)
-            }
+    @Suppress("UNUSED_PARAMETER")
+    fun delete(alias: Alias, isSearching: Boolean) = mutate(
+        action = { aliasRepository.delete(apiKey, alias.id) },
+        onSuccess = {
+            showSnackbarInformation(context.getString(R.string.alias_is_deleted, alias.email))
         }
-    }
+    )
 
     fun randomAlias(mode: RandomMode, note: String?) {
         viewModelScope.launch {
-            aliasListManager.randomAlias(mode = mode, note = note)
-                .fold(onSuccess = {
-                    copyAndShowSnackbar(it)
-                }, onFailure = ::handle)
+            aliasRepository.randomAlias(apiKey, mode, note).fold(
+                onSuccess = { copyAndShowSnackbar(it) },
+                onFailure = ::handle
+            )
         }
     }
 
     fun handleCreatedAlias(alias: Alias) {
         viewModelScope.launch {
-            aliasListManager.handleNewlyCreatedAlias(alias)
+            aliasRepository.saveCreatedAlias(alias)
             copyAndShowSnackbar(alias)
+        }
+    }
+
+    private fun mutate(
+        action: suspend () -> Result<Unit, ApiError>,
+        onSuccess: suspend () -> Unit
+    ) {
+        viewModelScope.launch {
+            loadingState.value = true
+            try {
+                action().fold(
+                    onSuccess = { onSuccess() },
+                    onFailure = ::handle
+                )
+            } finally {
+                loadingState.value = false
+            }
         }
     }
 
@@ -240,7 +211,11 @@ class HomeViewModel @AssistedInject constructor(
             )
         }
         val message = context.getString(
-            if (copyAfterCreating) R.string.alias_created_and_copied_to_clipboard else R.string.alias_created,
+            if (copyAfterCreating) {
+                R.string.alias_created_and_copied_to_clipboard
+            } else {
+                R.string.alias_created
+            },
             alias.email
         )
         showSnackbarInformation(message)

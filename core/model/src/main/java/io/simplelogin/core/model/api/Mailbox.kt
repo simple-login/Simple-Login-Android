@@ -1,5 +1,6 @@
 package io.simplelogin.core.model.api
 
+import androidx.compose.runtime.Immutable
 import com.google.gson.annotations.SerializedName
 import kotlinx.serialization.Serializable
 
@@ -18,6 +19,7 @@ data class Mailboxes(
     @SerializedName("mailboxes") val value: List<Mailbox>
 )
 
+@Immutable
 @Serializable
 data class MailboxLite(
     val id: Int,

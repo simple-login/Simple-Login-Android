@@ -16,6 +16,7 @@ import io.simplelogin.core.common.usecase.ObserveDeviceSettingsUseCase
 import io.simplelogin.core.common.usecase.ObserveSessionSettingsUseCase
 import io.simplelogin.core.common.usecase.ShowSnackbarFailureUseCase
 import io.simplelogin.core.common.usecase.ShowSnackbarInformationUseCase
+import io.simplelogin.core.data.AliasRepository
 import io.simplelogin.core.designsystem.description
 import io.simplelogin.core.model.Result
 import io.simplelogin.core.model.api.Alias
@@ -37,6 +38,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -49,6 +51,7 @@ class AliasDetailViewModel @AssistedInject constructor(
     private val showSnackbarInformation: ShowSnackbarInformationUseCase,
     private val showSnackbarFailure: ShowSnackbarFailureUseCase,
     private val observeSessionSettings: ObserveSessionSettingsUseCase,
+    private val aliasRepository: AliasRepository,
     private val aliasDetailsRemoteDatasource: AliasDetailsRemoteDatasource,
     private val mailboxesRemoteDatasource: MailboxesRemoteDatasource,
     private val activityUiActionHandler: ActivityUiActionHandler,
@@ -76,7 +79,18 @@ class AliasDetailViewModel @AssistedInject constructor(
 
     fun refresh() {
         withApiKey { apiKey ->
-            _stateFlow.value = AliasDetailScreenState.Loading
+            val previous = _stateFlow.value as? AliasDetailScreenState.Loaded
+            val cachedAlias = aliasRepository.observeAlias(aliasId).first()
+            val displayedAlias = cachedAlias ?: previous?.alias
+            _stateFlow.value = if (displayedAlias == null) {
+                AliasDetailScreenState.Loading
+            } else {
+                AliasDetailScreenState.Loaded(
+                    alias = displayedAlias,
+                    activities = previous?.activities.orEmpty(),
+                    hasMoreActivities = previous?.hasMoreActivities ?: false
+                )
+            }
             val alias =
                 async(Dispatchers.IO) {
                     aliasDetailsRemoteDatasource.getAlias(apiKey = apiKey, aliasId = aliasId)
@@ -105,11 +119,24 @@ class AliasDetailViewModel @AssistedInject constructor(
                     hasMoreActivities = activitiesResult.value.count() >= PAGE_SIZE
                 )
 
-            aliasResult is Result.Failure ->
-                _stateFlow.value = AliasDetailScreenState.Error(aliasResult.error)
+            aliasResult is Result.Failure -> {
+                if (_stateFlow.value !is AliasDetailScreenState.Loaded) {
+                    _stateFlow.value = AliasDetailScreenState.Error(aliasResult.error)
+                }
+            }
 
-            activitiesResult is Result.Failure ->
-                _stateFlow.value = AliasDetailScreenState.Error(activitiesResult.error)
+            activitiesResult is Result.Failure -> {
+                val current = _stateFlow.value as? AliasDetailScreenState.Loaded
+                if (current == null) {
+                    _stateFlow.value = AliasDetailScreenState.Loaded(
+                        alias = (aliasResult as Result.Success).value,
+                        activities = emptyList(),
+                        hasMoreActivities = false
+                    )
+                } else {
+                    _stateFlow.value = current.copy(alias = (aliasResult as Result.Success).value)
+                }
+            }
         }
     }
 

@@ -57,6 +57,7 @@ import io.simplelogin.core.model.preferences.Theme.MATCH_SYSTEM
 import io.simplelogin.core.model.ui.AliasFilterMode
 
 fun ApiError.description(context: Context): String = when (this) {
+    ApiError.NoConnection -> context.getString(R.string.no_connection)
     is ApiError.HttpError -> {
         if (errorMessage != null) {
             return errorMessage + " ($code)"
