@@ -3,7 +3,9 @@ package io.simplelogin.core.network.datasource
 import com.google.gson.Gson
 import io.simplelogin.core.model.Result
 import io.simplelogin.core.model.api.ApiError
+import kotlinx.coroutines.CancellationException
 import retrofit2.Response
+import java.io.IOException
 
 @Suppress("TooGenericExceptionCaught")
 open class BaseRemoteDatasource {
@@ -24,6 +26,10 @@ open class BaseRemoteDatasource {
                     )
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            Result.Failure(ApiError.NoConnection)
         } catch (e: Exception) {
             Result.Failure(ApiError.UnknownError(e))
         }

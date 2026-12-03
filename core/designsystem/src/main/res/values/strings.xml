@@ -4,6 +4,7 @@
     <string name="internal_server_error">Internal server error (%1$d)</string>
     <string name="unknown_http_error">Unknown HTTP error (%1$d)</string>
     <string name="generic_error">An error occurred (%s)</string>
+    <string name="no_connection">You\'re offline. Connect to the internet and try again.</string>
     <string name="random_word">Random word</string>
     <string name="random_5_characters">Random 5 characters</string>
     <string name="no_name_format_description">No Name (i.e. only reverse-alias)</string>
