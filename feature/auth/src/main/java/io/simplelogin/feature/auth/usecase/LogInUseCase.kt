@@ -14,6 +14,7 @@ sealed class LogInError {
 
     companion object {
         fun fromApiError(error: ApiError): LogInError = when (error) {
+            ApiError.NoConnection -> Api(error)
             is ApiError.HttpError ->
                 when (error.code) {
                     400 -> IncorrectEmailOrPassword

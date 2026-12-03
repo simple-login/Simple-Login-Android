@@ -159,7 +159,7 @@ fun AppRoot(
                     onGoBack = viewModel::goBack,
                     onViewContacts = { viewModel.viewAliasContacts(key.alias) },
                     onAliasUpdated = {
-                        // TODO: Update alias list
+                        viewModel.updateAlias(it)
                     },
                     onViewAllActivities = { viewModel.viewAliasActivities(key.alias) }
                 )
