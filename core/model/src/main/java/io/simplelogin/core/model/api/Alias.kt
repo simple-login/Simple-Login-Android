@@ -1,11 +1,13 @@
 package io.simplelogin.core.model.api
 
+import androidx.compose.runtime.Immutable
 import com.google.gson.annotations.SerializedName
 import kotlinx.serialization.Serializable
 
 @[JvmInline Serializable]
 value class AliasId(val value: Int)
 
+@Immutable
 @Serializable
 data class Alias(
     @SerializedName("id") val id: AliasId,
@@ -23,12 +25,14 @@ data class Alias(
     @SerializedName("latest_activity") val latestActivity: LatestActivity?,
     @SerializedName("pinned") val pinned: Boolean
 ) {
+    @Immutable
     @Serializable
     data class LatestActivity(
         val action: ActivityAction,
         val contact: Contact,
         val timestamp: Double
     ) {
+        @Immutable
         @Serializable
         data class Contact(
             @SerializedName("email") val email: String,

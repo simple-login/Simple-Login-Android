@@ -34,4 +34,6 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     implementation(libs.converter.gson)
     implementation(libs.kotlinx.serialization.json)
+    api(platform(libs.androidx.compose.bom))
+    api(libs.androidx.compose.runtime.annotation)
 }
