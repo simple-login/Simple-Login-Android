@@ -7,7 +7,7 @@ on:
     branches: [ "master" ]
 
 jobs:
-  build:
+  test:
 
     runs-on: ubuntu-latest
 
@@ -22,5 +22,26 @@ jobs:
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
-    - name: Build with Gradle
-      run: ./gradlew build
+    - name: Run unit tests
+      run: |
+        ./gradlew \
+          :core:common:testDebugUnitTest \
+          :core:data:testDebugUnitTest \
+          :core:database:testDebugUnitTest \
+          :core:datastore:testDebugUnitTest \
+          :core:designsystem:testDebugUnitTest \
+          :core:model:testDebugUnitTest \
+          :core:network:testDebugUnitTest \
+          :core:ui:testDebugUnitTest \
+          :feature:accountsettings:testDebugUnitTest \
+          :feature:aliasactivities:testDebugUnitTest \
+          :feature:aliascontacts:testDebugUnitTest \
+          :feature:aliasdetail:testDebugUnitTest \
+          :feature:aliaslist:testDebugUnitTest \
+          :feature:auth:testDebugUnitTest \
+          :feature:createalias:testDebugUnitTest \
+          :feature:customdomains:testDebugUnitTest \
+          :feature:devicesettings:testDebugUnitTest \
+          :feature:lock:testDebugUnitTest \
+          :feature:mailboxes:testDebugUnitTest \
+          :app:testPlaystoreDebugUnitTest
