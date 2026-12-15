@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,25 +28,42 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import io.simplelogin.core.designsystem.IconContent
 import io.simplelogin.core.designsystem.theme.SlColor
 import io.simplelogin.core.designsystem.theme.Spacing
 import io.simplelogin.core.model.api.Stats
 
 @Composable
+@Preview(device = "id:pixel_5")
+private fun Preview() {
+    StatsGrid(
+        modifier = Modifier.padding(Spacing.regular),
+        stats = Stats(
+            aliasCount = 12,
+            forwardCount = 34,
+            replyCount = 56,
+            blockCount = 78
+        )
+    )
+}
+
+@Composable
 internal fun StatsGrid(
     modifier: Modifier = Modifier,
     stats: Stats
 ) {
-    Row(
+    Column(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.medium)
+        verticalArrangement = Arrangement.spacedBy(Spacing.medium)
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(Spacing.medium)
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.medium)
         ) {
             StatsCell(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 title = stringResource(R.string.all_aliases),
                 description = stringResource(R.string.all_time),
                 value = stats.aliasCount,
@@ -53,27 +72,30 @@ internal fun StatsGrid(
             )
 
             StatsCell(
-                title = stringResource(R.string.forward),
-                description = stringResource(R.string.last_14_days),
-                value = stats.forwardCount,
-                icon = IconContent.ImageVectorContent(Icons.AutoMirrored.Filled.Send),
-                tintColor = SlColor.Green
-            )
-        }
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(Spacing.medium)
-        ) {
-            StatsCell(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 title = stringResource(R.string.replies_send),
                 description = stringResource(R.string.last_14_days),
                 value = stats.replyCount,
                 icon = IconContent.ImageVectorContent(Icons.AutoMirrored.Filled.Reply),
                 tintColor = SlColor.Blue
             )
+        }
+
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.medium)
+        ) {
+            StatsCell(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                title = stringResource(R.string.forward),
+                description = stringResource(R.string.last_14_days),
+                value = stats.forwardCount,
+                icon = IconContent.ImageVectorContent(Icons.AutoMirrored.Filled.Send),
+                tintColor = SlColor.Green
+            )
 
             StatsCell(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 title = stringResource(R.string.blocked),
                 description = stringResource(R.string.last_14_days),
                 value = stats.blockCount,
@@ -125,20 +147,21 @@ private fun StatsCell(
         }
 
         Column {
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
                 Text(
+                    modifier = Modifier.weight(1f),
                     text = title,
                     fontWeight = FontWeight.Medium,
                     style = MaterialTheme.typography.bodySmall,
                     color = tintColor
                 )
 
-                Spacer(modifier = Modifier.weight(1f))
-
                 Text(
+                    modifier = Modifier.weight(1f),
                     text = description,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.End
                 )
             }
 
