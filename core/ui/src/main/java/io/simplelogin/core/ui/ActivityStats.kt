@@ -2,10 +2,12 @@ package io.simplelogin.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
@@ -23,10 +25,38 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.simplelogin.core.designsystem.theme.SimpleLoginTheme
 import io.simplelogin.core.designsystem.theme.SlColor
 import io.simplelogin.core.designsystem.theme.Spacing
+
+@Preview(showBackground = true)
+@Preview(showBackground = true, widthDp = 320, fontScale = 2f)
+@Composable
+private fun ActivityStatsPreview() {
+    SimpleLoginTheme(dynamicColor = false) {
+        ActivityStats(
+            showLabel = true,
+            forward = 12,
+            reply = 4,
+            block = 2
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 320)
+@Composable
+private fun ActivityStatsCompactPreview() {
+    SimpleLoginTheme(dynamicColor = false) {
+        ActivityStats(
+            showLabel = false,
+            forward = 12,
+            reply = 4,
+            block = 2,
+        )
+    }
+}
 
 @Composable
 fun ActivityStats(
@@ -34,20 +64,17 @@ fun ActivityStats(
     showLabel: Boolean,
     forward: Int,
     reply: Int,
-    block: Int,
+    block: Int
 ) {
     val total = forward + reply + block
 
-    @Composable
-    fun Divider() {
-        VerticalDivider(modifier = Modifier.fillMaxHeight(0.6f))
-    }
-    Row(
-        modifier = modifier.height(IntrinsicSize.Min),
-        verticalAlignment = Alignment.CenterVertically
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalArrangement = Arrangement.spacedBy(Spacing.medium)
     ) {
         StatItem(
-            modifier = Modifier.weight(1f),
             showLabel = true,
             title = stringResource(R.string.total),
             titleColor = MaterialTheme.colorScheme.secondary,
@@ -57,7 +84,6 @@ fun ActivityStats(
         Divider()
 
         StatItem(
-            modifier = Modifier.weight(1f),
             icon = Icons.AutoMirrored.Filled.Send,
             showLabel = showLabel,
             title = stringResource(R.string.forward),
@@ -68,7 +94,6 @@ fun ActivityStats(
         Divider()
 
         StatItem(
-            modifier = Modifier.weight(1f),
             icon = Icons.AutoMirrored.Filled.Reply,
             showLabel = showLabel,
             title = stringResource(R.string.reply),
@@ -79,7 +104,6 @@ fun ActivityStats(
         Divider()
 
         StatItem(
-            modifier = Modifier.weight(1f),
             icon = Icons.Default.Block,
             showLabel = showLabel,
             title = stringResource(R.string.block),
@@ -87,6 +111,15 @@ fun ActivityStats(
             value = block
         )
     }
+}
+
+@Composable
+private fun Divider() {
+    VerticalDivider(
+        modifier = Modifier
+            .padding(start = Spacing.small, end = Spacing.medium)
+            .height(24.dp)
+    )
 }
 
 @Composable
@@ -102,35 +135,33 @@ private fun StatItem(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.small)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            icon?.let {
-                Icon(
-                    modifier = Modifier.size(LocalTextStyle.current.fontSize.value.dp),
-                    imageVector = icon,
-                    tint = titleColor,
-                    contentDescription = null
-                )
-            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.small)
+            ) {
+                icon?.let {
+                    Icon(
+                        modifier = Modifier.size(LocalTextStyle.current.fontSize.value.dp),
+                        imageVector = icon,
+                        tint = titleColor,
+                        contentDescription = null
+                    )
+                }
 
-            if (showLabel) {
-                Text(
-                    text = "$title:",
-                    color = titleColor,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Visible,
-                    softWrap = false
-                )
+                if (showLabel) {
+                    Text(
+                        text = "$title:",
+                        color = titleColor,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
 
             Text(
                 text = "$value",
-                maxLines = 1,
-                overflow = TextOverflow.Visible,
-                softWrap = false,
                 fontWeight = FontWeight.Bold
             )
         }
